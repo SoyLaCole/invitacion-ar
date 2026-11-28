@@ -95,7 +95,7 @@ AFRAME.registerComponent("star4", {
   @keyframes turn { 0%,18% { transform:rotate(0deg); } 52%,82% { transform:rotate(-90deg); } 100% { transform:rotate(0deg); } }
   @keyframes tap  { 0%,18% { transform:scale(1); } 35% { transform:scale(1.08); } 52%,82% { transform:scale(1); } 100% { transform:scale(1); } }
   #rotate b { display:block; font-size:21px; margin-top:6px; line-height:1.25; }
-  #rotate span { display:block; font-size:14px; color:#e9ddff; margin-top:8px; }
+  #rotate span { display:block; font-size:15px; line-height:1.45; color:#e9ddff; margin-top:10px; max-width:290px; }
 
   /* ---------- Pantalla de aviso: esta experiencia tiene sonido ---------- */
   #soundNotice { position:fixed; inset:0; z-index:40; display:none; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:28px;
@@ -150,7 +150,7 @@ AFRAME.registerComponent("star4", {
       <path d="M178 76l-2-14m2 14l-14-2" fill="none" stroke="#c4b5fd" stroke-width="5" stroke-linecap="round"/>
     </svg>
     <b>Gira tu celular</b>
-    <span>para ver el video en pantalla completa</span>
+    <span>Primero desbloquea el giro de pantalla de tu celular y luego gíralo para ver el video.</span>
   </div>
   <video id="vidFull" playsinline webkit-playsinline controls></video>
 </div>
