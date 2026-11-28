@@ -384,6 +384,15 @@ function startARreal() {
   } catch (e) { fail("Error al iniciar. Recarga la página.", e); }
 }
 
+/* Canción lista desde el toque en "Entendido": se descarga y se desbloquea para que suene al instante al detectar la imagen */
+function onSoundAck() {
+  if (!AUDIO_URL) return;
+  if (!songAudio) { songAudio = new Audio(AUDIO_URL); songAudio.loop = true; songAudio.preload = "auto"; }
+  songAudio.volume = 0;
+  const p = songAudio.play();
+  if (p && p.then) p.then(() => { songAudio.pause(); songAudio.currentTime = 0; songAudio.volume = 0.9; }).catch(() => { songAudio.volume = 0.9; });
+}
+
 /* ---------- Aviso de sonido: aparece al terminar la carga, antes de abrir la cámara ---------- */
 let soundAck = false;
 const soundNotice = document.querySelector("#soundNotice");
