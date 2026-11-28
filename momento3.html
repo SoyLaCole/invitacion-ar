@@ -415,7 +415,7 @@ function speak(i) {
     au.onerror = fallback; au.onended = finish;
     au.onloadedmetadata = () => {
       if (!isFinite(au.duration) || au.duration < 1) { fallback(); return; }
-      const lead = Math.min(1600, p.name.length * 62);               // al inicio la voz dice el nombre del programa
+      const lead = 0;                                                  // las locuciones grabadas no dicen el nombre del programa
       startedAt = performance.now() + lead; estTotal = Math.max(1200, au.duration * 1000 - lead - 500);
     };
     const pr = au.play(); if (pr && pr.catch) pr.catch(fallback);
