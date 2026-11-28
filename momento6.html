@@ -530,7 +530,11 @@ function beginPlay() {
   if (!fullOpen) return;
   vidFull.muted = false;
   vidFull.play().catch(() => {});
+  // iPhone: Safari no da pantalla completa a la página, pero sí al reproductor de video (sin barras)
+  try { if (!document.fullscreenEnabled && vidFull.webkitEnterFullscreen) vidFull.webkitEnterFullscreen(); } catch (e) {}
 }
+vidFull.addEventListener("webkitendfullscreen", () => { if (fullOpen) closeFull(); });
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && fullOpen) closeFull(); });      // salir con el gesto/botón atrás del celular
 window.addEventListener("resize", () => { if (rotTimer && !isPortrait()) beginPlay(); });                 // si ya giró, empieza de una vez
 rotateEl.addEventListener("click", (e) => { e.stopPropagation(); beginPlay(); });                          // tocarlo también lo salta
 function openFull() {
@@ -539,8 +543,16 @@ function openFull() {
   updateMagic();                                   // la música mágica se apaga al abrir el video
   // continúa donde quedó; solo reinicia si ya había terminado
   if (vidFull.ended || (vidFull.duration && vidFull.currentTime >= vidFull.duration - 0.3)) vidFull.currentTime = 0;
-  document.querySelector("#full").style.display = "flex";
-  try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(() => {}); } catch (e) {}   // Android: gira solo si el navegador lo permite
+  const fullEl = document.querySelector("#full");
+  fullEl.style.display = "flex";
+  // Android: pantalla completa real (sin barra del navegador) y, ya en pantalla completa, bloquea en horizontal si se puede
+  try {
+    if (fullEl.requestFullscreen && !document.fullscreenElement) {
+      fullEl.requestFullscreen({ navigationUI: "hide" }).then(() => {
+        try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(() => {}); } catch (e) {}
+      }).catch(() => {});
+    } else if (screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(() => {});
+  } catch (e) {}
   if (isPortrait()) { rotateEl.style.display = "flex"; rotTimer = setTimeout(beginPlay, 3000); }
   else beginPlay();
 }
@@ -549,6 +561,7 @@ function closeFull() {
   clearTimeout(rotTimer); rotTimer = null; rotateEl.style.display = "none";
   vidFull.pause();
   document.querySelector("#full").style.display = "none";   // en la escena el video sigue en pausa
+  try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); } catch (e) {}
   try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {}
   updateMagic();                                   // vuelve la música mágica si el televisor sigue enfocado
 }
