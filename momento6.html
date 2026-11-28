@@ -96,6 +96,17 @@ AFRAME.registerComponent("star4", {
   @keyframes tap  { 0%,18% { transform:scale(1); } 35% { transform:scale(1.08); } 52%,82% { transform:scale(1); } 100% { transform:scale(1); } }
   #rotate b { display:block; font-size:21px; margin-top:6px; line-height:1.25; }
   #rotate span { display:block; font-size:14px; color:#e9ddff; margin-top:8px; }
+
+  /* ---------- Pantalla de aviso: esta experiencia tiene sonido ---------- */
+  #soundNotice { position:fixed; inset:0; z-index:40; display:none; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:28px;
+    background: radial-gradient(circle at 50% 30%, #6d28d9 0%, #2e1065 75%); color:#fff; }
+  #soundNotice svg { width:92px; height:92px; margin-bottom:18px; overflow:visible; }
+  #soundNotice .w1, #soundNotice .w2 { opacity:0; animation:wave 1.8s ease-in-out infinite; }
+  #soundNotice .w2 { animation-delay:.35s; }
+  @keyframes wave { 0%,100% { opacity:0; } 40%,70% { opacity:1; } }
+  #soundNotice h2 { font-family:'Playfair Display', Georgia, serif; font-size:26px; line-height:1.2; margin:0 0 12px; max-width:84vw; }
+  #soundNotice p { color:#e9ddff; font-size:16px; line-height:1.5; margin:0 0 28px; max-width:310px; }
+  #soundOk { font-family:inherit; font-size:17px; font-weight:600; padding:14px 34px; border-radius:30px; border:1px solid #fff; background:#fff; color:#4c1d95; min-width:220px; }
   #debug { position:fixed; top:8px; left:8px; z-index:10; color:#c4b5fd; font:11px monospace; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
@@ -110,6 +121,16 @@ AFRAME.registerComponent("star4", {
     <div id="loadtxt">Cargando video…</div>
   </div>
   <button id="startBtn" style="display:none">Reintentar</button>
+</div>
+<div id="soundNotice">
+  <svg viewBox="0 0 100 100" aria-hidden="true">
+    <path d="M14 38h16l22-18v60L30 62H14z" fill="#fff"/>
+    <path class="w1" d="M64 36c6 8 6 20 0 28" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+    <path class="w2" d="M75 26c11 14 11 34 0 48" fill="none" stroke="#c4b5fd" stroke-width="6" stroke-linecap="round"/>
+  </svg>
+  <h2>Esta experiencia tiene sonido</h2>
+  <p>Debes activar el sonido de tu celular y subir el volumen.</p>
+  <button id="soundOk">Entendido</button>
 </div>
 <div id="reticle"><div id="tip">Abriendo cámara…</div></div>
 <div id="badge">Buscando la imagen…</div>
@@ -361,7 +382,7 @@ async function loadVideo() {
 loadVideo();
 
 /* ---------- Inicio automático (sin botón) ---------- */
-function startAR() {
+function startARreal() {
   started = true;
   const st = document.querySelector("#start");
   st.style.transition = "opacity .5s"; st.style.opacity = 0;
@@ -381,6 +402,22 @@ function startAR() {
       if (!found) setTip("Centra la imagen del televisor dentro del recuadro");
     }).catch(e => fail("No se pudo abrir la cámara. Revisa los permisos.", e));
   } catch (e) { fail("Error al iniciar. Recarga la página.", e); }
+}
+
+/* ---------- Aviso de sonido: aparece al terminar la carga, antes de abrir la cámara ---------- */
+let soundAck = false;
+const soundNotice = document.querySelector("#soundNotice");
+document.querySelector("#soundOk").addEventListener("click", () => {
+  soundAck = true;
+  soundNotice.style.display = "none";
+  try { if (typeof audioInit === "function") audioInit(); } catch (e) {}     // el toque desbloquea el audio del navegador
+  if (typeof onSoundAck === "function") onSoundAck();
+  startARreal();
+});
+function startAR() {
+  if (started) return;
+  if (soundAck) { startARreal(); return; }
+  soundNotice.style.display = "flex";
 }
 startBtn.addEventListener("click", () => { startBtn.style.display = "none"; startAR(); });
 
@@ -412,6 +449,7 @@ target.addEventListener("targetFound", () => {
   setTip("Toca el televisor para ver el video en pantalla completa");
   if (navigator.vibrate) navigator.vibrate(60);
   if (!handDone) handG.setAttribute("visible", true);
+  updateMagic();
 });
 target.addEventListener("targetLost", () => {
   found = false;
@@ -419,33 +457,98 @@ target.addEventListener("targetLost", () => {
   badge.classList.remove("ok"); badge.textContent = "Buscando la imagen…";
   setTip("Centra la imagen del televisor dentro del recuadro");
   handG.setAttribute("visible", false);
+  updateMagic();
 });
 
 
-/* ---------- Aviso de girar el celular (solo en vertical, dentro del video en pantalla completa) ---------- */
+/* ---------- Música mágica (sintetizada): suena mientras el televisor está enfocado y el video no ha empezado ---------- */
+let ac = null, mGain = null, mWet = null, magicTimers = [], magicRunning = false, chordIdx = 0;
+function audioInit() {
+  try {
+    if (!ac) {
+      ac = new (window.AudioContext || window.webkitAudioContext)();
+      mGain = ac.createGain(); mGain.gain.value = 0; mGain.connect(ac.destination);
+      // reverberación sencilla (eco suave) para el efecto de "cuento mágico"
+      const len = ac.sampleRate * 2.6, buf = ac.createBuffer(2, len, ac.sampleRate);
+      for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); for (let k = 0; k < len; k++) d[k] = (Math.random() * 2 - 1) * Math.pow(1 - k / len, 2.4); }
+      const conv = ac.createConvolver(); conv.buffer = buf;
+      mWet = ac.createGain(); mWet.gain.value = 0.55; conv.connect(mWet); mWet.connect(mGain);
+      mGain.dry = ac.createGain(); mGain.dry.gain.value = 0.8; mGain.dry.connect(mGain);
+      mGain.conv = conv;
+    }
+    if (ac.state === "suspended") ac.resume();
+  } catch (e) {}
+}
+const CHORDS = [[293.66, 369.99, 440, 554.37], [246.94, 293.66, 369.99, 440], [196, 246.94, 293.66, 369.99], [220, 277.18, 329.63, 440]];   // D, Bm, G, A (tono de ensueño)
+const SCALE = [587.33, 659.25, 739.99, 880, 987.77, 1108.7, 1318.5, 1480];                                                                   // notas de campanita
+function tone(freq, t, dur, vol, type, attack) {
+  const o = ac.createOscillator(), g = ac.createGain(); o.type = type || "sine"; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + (attack || 0.01)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(mGain.dry); g.connect(mGain.conv); o.start(t); o.stop(t + dur + 0.05);
+}
+function padChord() {
+  if (!ac || !magicRunning) return;
+  const t = ac.currentTime, ch = CHORDS[chordIdx++ % CHORDS.length];
+  ch.forEach((f, i) => { tone(f / 2, t, 6.2, 0.05, "triangle", 1.6); tone(f / 2 * 1.004, t, 6.2, 0.035, "sine", 1.8); });
+}
+let bellStep = 0;
+function bell() {
+  if (!ac || !magicRunning) return;
+  const t = ac.currentTime, f = SCALE[(bellStep * 3 + Math.floor(Math.random() * 3)) % SCALE.length];
+  bellStep++;
+  tone(f, t, 2.2, 0.09, "sine", 0.006); tone(f * 2.01, t, 1.2, 0.03, "sine", 0.006);
+  if (Math.random() < 0.18) tone(SCALE[SCALE.length - 1] * 1.5, t + 0.08, 1.6, 0.025, "sine", 0.006);   // destello agudo
+}
+function magicStart() {
+  if (!ac || magicRunning) return;
+  magicRunning = true;
+  mGain.gain.cancelScheduledValues(ac.currentTime); mGain.gain.linearRampToValueAtTime(0.9, ac.currentTime + 1.4);
+  padChord(); magicTimers.push(setInterval(padChord, 5200));
+  const loop = () => { bell(); magicTimers.push(setTimeout(loop, 330 + Math.random() * 520)); };
+  loop();
+}
+function magicStop() {
+  if (!magicRunning) return;
+  magicRunning = false;
+  magicTimers.forEach(t => { clearInterval(t); clearTimeout(t); }); magicTimers = [];
+  if (ac) { mGain.gain.cancelScheduledValues(ac.currentTime); mGain.gain.setValueAtTime(mGain.gain.value, ac.currentTime); mGain.gain.linearRampToValueAtTime(0, ac.currentTime + 0.7); }
+}
+// suena solo con el televisor enfocado, con el aviso de sonido aceptado y sin el video en pantalla completa
+function updateMagic() { if (soundAck && found && !fullOpen && !document.hidden) magicStart(); else magicStop(); }
+function onSoundAck() { updateMagic(); }
+document.addEventListener("visibilitychange", updateMagic);
+
+/* ---------- Aviso de girar el celular: 3 segundos antes de empezar el video ---------- */
 const rotateEl = document.querySelector("#rotate");
 const isPortrait = () => window.innerHeight > window.innerWidth;
-function updateRotate() { rotateEl.style.display = (fullOpen && isPortrait()) ? "flex" : "none"; }
-window.addEventListener("resize", updateRotate);
-window.addEventListener("orientationchange", () => setTimeout(updateRotate, 250));
-rotateEl.addEventListener("click", (e) => { e.stopPropagation(); rotateEl.style.display = "none"; });   // tocarlo lo oculta
+let rotTimer = null;
+function beginPlay() {
+  clearTimeout(rotTimer); rotTimer = null;
+  rotateEl.style.display = "none";
+  if (!fullOpen) return;
+  vidFull.muted = false;
+  vidFull.play().catch(() => {});
+}
+window.addEventListener("resize", () => { if (rotTimer && !isPortrait()) beginPlay(); });                 // si ya giró, empieza de una vez
+rotateEl.addEventListener("click", (e) => { e.stopPropagation(); beginPlay(); });                          // tocarlo también lo salta
 function openFull() {
   fullOpen = true; handDone = true;
   handG.setAttribute("visible", false);
+  updateMagic();                                   // la música mágica se apaga al abrir el video
   // continúa donde quedó; solo reinicia si ya había terminado
   if (vidFull.ended || (vidFull.duration && vidFull.currentTime >= vidFull.duration - 0.3)) vidFull.currentTime = 0;
   document.querySelector("#full").style.display = "flex";
-  vidFull.muted = false;
-  vidFull.play().catch(() => {});
   try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(() => {}); } catch (e) {}   // Android: gira solo si el navegador lo permite
-  updateRotate();
+  if (isPortrait()) { rotateEl.style.display = "flex"; rotTimer = setTimeout(beginPlay, 3000); }
+  else beginPlay();
 }
 function closeFull() {
   fullOpen = false;
+  clearTimeout(rotTimer); rotTimer = null; rotateEl.style.display = "none";
   vidFull.pause();
   document.querySelector("#full").style.display = "none";   // en la escena el video sigue en pausa
-  rotateEl.style.display = "none";
   try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {}
+  updateMagic();                                   // vuelve la música mágica si el televisor sigue enfocado
 }
 scene.addEventListener("click", () => { if (found && !fullOpen) openFull(); });
 document.querySelector("#close").addEventListener("click", (e) => { e.stopPropagation(); closeFull(); });

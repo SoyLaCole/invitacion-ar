@@ -93,6 +93,17 @@ AFRAME.registerComponent("star4", {
   #full { position:fixed; inset:0; z-index:30; background:#000; display:none; align-items:center; justify-content:center; }
   #full video { width:100%; height:100%; object-fit:contain; background:#000; }
   #close { position:absolute; top:14px; right:14px; z-index:31; width:44px; height:44px; border-radius:50%; border:1px solid #fff; background:rgba(76,29,149,.9); color:#fff; font-size:24px; line-height:1; }
+
+  /* ---------- Pantalla de aviso: esta experiencia tiene sonido ---------- */
+  #soundNotice { position:fixed; inset:0; z-index:40; display:none; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:28px;
+    background: radial-gradient(circle at 50% 30%, #6d28d9 0%, #2e1065 75%); color:#fff; }
+  #soundNotice svg { width:92px; height:92px; margin-bottom:18px; overflow:visible; }
+  #soundNotice .w1, #soundNotice .w2 { opacity:0; animation:wave 1.8s ease-in-out infinite; }
+  #soundNotice .w2 { animation-delay:.35s; }
+  @keyframes wave { 0%,100% { opacity:0; } 40%,70% { opacity:1; } }
+  #soundNotice h2 { font-family:'Playfair Display', Georgia, serif; font-size:26px; line-height:1.2; margin:0 0 12px; max-width:84vw; }
+  #soundNotice p { color:#e9ddff; font-size:16px; line-height:1.5; margin:0 0 28px; max-width:310px; }
+  #soundOk { font-family:inherit; font-size:17px; font-weight:600; padding:14px 34px; border-radius:30px; border:1px solid #fff; background:#fff; color:#4c1d95; min-width:220px; }
   #debug { position:fixed; top:8px; left:8px; z-index:10; color:#c4b5fd; font:11px monospace; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
@@ -107,6 +118,16 @@ AFRAME.registerComponent("star4", {
     <div id="loadtxt">Cargando…</div>
   </div>
   <button id="startBtn" style="display:none">Reintentar</button>
+</div>
+<div id="soundNotice">
+  <svg viewBox="0 0 100 100" aria-hidden="true">
+    <path d="M14 38h16l22-18v60L30 62H14z" fill="#fff"/>
+    <path class="w1" d="M64 36c6 8 6 20 0 28" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+    <path class="w2" d="M75 26c11 14 11 34 0 48" fill="none" stroke="#c4b5fd" stroke-width="6" stroke-linecap="round"/>
+  </svg>
+  <h2>Esta experiencia tiene sonido</h2>
+  <p>Debes activar el sonido de tu celular y subir el volumen.</p>
+  <button id="soundOk">Entendido</button>
 </div>
 <div id="reticle"><div id="tip">Abriendo cámara…</div></div>
 <div id="sub"><div id="subName"></div><div id="subTxt"></div></div>
@@ -432,7 +453,7 @@ function maybeStart() { if (sceneReady && shownDone && !started) startAR(); }
 if (scene.hasLoaded) { sceneReady = true; } else scene.addEventListener("loaded", () => { sceneReady = true; maybeStart(); });
 
 /* ---------- Inicio automático ---------- */
-function startAR() {
+function startARreal() {
   started = true;
   const st = document.querySelector("#start");
   st.style.transition = "opacity .5s"; st.style.opacity = 0;
@@ -452,6 +473,22 @@ function startAR() {
       if (!found) setTip("Centra la ilustración de los 4 programas dentro del recuadro");
     }).catch(e => fail("No se pudo abrir la cámara. Revisa los permisos.", e));
   } catch (e) { fail("Error al iniciar. Recarga la página.", e); }
+}
+
+/* ---------- Aviso de sonido: aparece al terminar la carga, antes de abrir la cámara ---------- */
+let soundAck = false;
+const soundNotice = document.querySelector("#soundNotice");
+document.querySelector("#soundOk").addEventListener("click", () => {
+  soundAck = true;
+  soundNotice.style.display = "none";
+  try { if (typeof audioInit === "function") audioInit(); } catch (e) {}     // el toque desbloquea el audio del navegador
+  if (typeof onSoundAck === "function") onSoundAck();
+  startARreal();
+});
+function startAR() {
+  if (started) return;
+  if (soundAck) { startARreal(); return; }
+  soundNotice.style.display = "flex";
 }
 startBtn.addEventListener("click", () => { startBtn.style.display = "none"; startAR(); });
 
